@@ -10,6 +10,34 @@ This project:
 - produces a final Markdown report
 - supports Gemini and Ollama with fallback controls for quota-limited testing
 
+## Quickstart (3 minutes)
+
+```bash
+git clone <your-repo-url>
+cd go-scraper-ai
+cp .env.example .env
+go mod tidy
+go run ./cmd/api
+```
+
+Then test:
+
+```bash
+curl -s http://localhost:8080/healthz
+```
+
+And run one scrape:
+
+```bash
+curl -s -X POST http://localhost:8080/v1/scrape \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "latest golang concurrency best practices",
+    "workers": 2,
+    "schema_path": "./schema.json"
+  }'
+```
+
 ## Tech Stack
 
 - Go 1.24+
