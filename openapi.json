@@ -1,0 +1,272 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Go Scraper AI API",
+    "version": "1.0.0",
+    "description": "HTTP API for prompt-driven or URL-driven scraping, structured extraction, persistence, and markdown report generation."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080"
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "summary": "Health check",
+        "operationId": "healthz",
+        "responses": {
+          "200": {
+            "description": "Service health response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scrape": {
+      "post": {
+        "summary": "Run scrape pipeline",
+        "description": "Runs planner (if URLs not provided), scraping, extraction, persistence, and markdown report generation.",
+        "operationId": "runScrapePipeline",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScrapeRequest"
+              },
+              "examples": {
+                "promptMode": {
+                  "summary": "Prompt-driven run",
+                  "value": {
+                    "prompt": "latest golang concurrency best practices",
+                    "workers": 2,
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "summary": {
+                          "type": "string"
+                        },
+                        "key_points": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "summary"
+                      ]
+                    }
+                  }
+                },
+                "urlMode": {
+                  "summary": "Explicit URL run",
+                  "value": {
+                    "urls": [
+                      "https://go.dev/doc/effective_go",
+                      "https://pkg.go.dev/sync"
+                    ],
+                    "schema_path": "./schema.json",
+                    "workers": 2
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful pipeline execution",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScrapeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or runtime error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "time"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScrapeRequest": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "User intent prompt. Required when urls is empty."
+          },
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Explicit URL list. If empty, planner may generate URLs from prompt."
+          },
+          "schema": {
+            "type": "object",
+            "description": "Inline JSON schema for extraction output."
+          },
+          "schema_path": {
+            "type": "string",
+            "description": "File path to JSON schema on the server host."
+          },
+          "workers": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "db_url": {
+            "type": "string",
+            "description": "Optional PostgreSQL URL override for this request."
+          }
+        },
+        "description": "Provide either prompt or urls. Provide either schema or schema_path."
+      },
+      "ScrapeResponse": {
+        "type": "object",
+        "required": [
+          "provider",
+          "model",
+          "urls",
+          "records_saved",
+          "failed_count",
+          "failed_urls",
+          "duration_ms",
+          "report",
+          "records"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "gemini",
+              "ollama"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "records_saved": {
+            "type": "integer"
+          },
+          "failed_count": {
+            "type": "integer",
+            "description": "Number of URL jobs that failed but did not abort the whole run."
+          },
+          "failed_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "List of failed URLs for partial-success runs."
+          },
+          "duration_ms": {
+            "type": "integer"
+          },
+          "report": {
+            "type": "string",
+            "description": "Markdown output generated by formatter stage."
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Record"
+            }
+          }
+        }
+      },
+      "Record": {
+        "type": "object",
+        "required": [
+          "ID",
+          "URL",
+          "ScrapedAt",
+          "ExtractedData"
+        ],
+        "properties": {
+          "ID": {
+            "type": "integer"
+          },
+          "URL": {
+            "type": "string"
+          },
+          "ScrapedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ExtractedData": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
