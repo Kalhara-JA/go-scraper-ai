@@ -2,6 +2,8 @@
 
 Generalized concurrent web scraper and AI data-structuring pipeline in Go.
 
+This is a testing/learning repository built to practice Go language fundamentals, project structure, concurrency patterns, and API integration.
+
 This project:
 - accepts a runtime JSON schema (`--schema`)
 - scrapes URLs concurrently
